@@ -15,7 +15,6 @@ not derive from `codercom/enterprise-base` or a previously published base tag.
 Node and gh are installed system-wide, so mounting a volume over `/home/coder`
 does not hide them. No nvm or shell initialization is needed to find either tool.
 The Node major is fixed at 24; patch releases and gh update during rebuilds.
-Codex, T3 Code, and filebrowser are not preinstalled.
 
 Use the Node image in the existing Terraform template:
 
