@@ -1,0 +1,43 @@
+variable "IMAGE_PREFIX" {
+  default = "ghcr.io/rodriguezst/coder-images"
+}
+
+variable "REVISION" {
+  default = "local"
+}
+
+group "default" {
+  targets = ["base", "node"]
+}
+
+target "_common" {
+  platforms = ["linux/amd64", "linux/arm64"]
+  labels = {
+    "org.opencontainers.image.source"   = "https://github.com/rodriguezst/coder-images"
+    "org.opencontainers.image.revision" = REVISION
+    "org.opencontainers.image.licenses" = "MIT"
+  }
+}
+
+target "base" {
+  inherits   = ["_common"]
+  context    = "./base"
+  dockerfile = "ubuntu.Dockerfile"
+  tags       = ["${IMAGE_PREFIX}/base:ubuntu"]
+}
+
+target "node" {
+  inherits   = ["_common"]
+  context    = "./node"
+  dockerfile = "Dockerfile"
+  tags       = ["${IMAGE_PREFIX}/node:ubuntu"]
+  args = {
+    BASE_IMAGE = "workspace-base"
+    NODE_MAJOR = "24"
+  }
+  # Use the base target from this build, including for pull requests. This never
+  # falls back to Coder's published image or an older base from our registry.
+  contexts = {
+    workspace-base = "target:base"
+  }
+}

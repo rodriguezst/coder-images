@@ -1,0 +1,58 @@
+name: Sync upstream base
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: sync-upstream-base
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Apply upstream changes to copied files
+        id: sync
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/sync-upstream.py
+      - name: Validate the updated mirror
+        run: |
+          python3 scripts/sync-upstream.py --check
+          python3 -m unittest discover -s tests -v
+      - name: Commit and push upstream changes
+        if: steps.sync.outputs.changed == 'true'
+        env:
+          UPSTREAM_COMMIT: ${{ steps.sync.outputs.upstream_commit }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --all -- base LICENSE.md upstream.lock.json
+          git commit -m "chore: sync coder/images base at $UPSTREAM_COMMIT"
+          git push origin HEAD:main
+      - name: Build the updated images
+        if: steps.sync.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        # Pushes made with GITHUB_TOKEN do not trigger the push workflow.
+        # workflow_dispatch explicitly triggers it without a separate PAT.
+        run: gh workflow run build.yml --ref main --field no_cache=true
+      - name: Write sync summary
+        env:
+          UPSTREAM_COMMIT: ${{ steps.sync.outputs.upstream_commit }}
+          CHANGED: ${{ steps.sync.outputs.changed }}
+        run: |
+          printf 'Upstream commit: `%s`\n\nCopied files changed: `%s`\n' \
+            "$UPSTREAM_COMMIT" "$CHANGED" >> "$GITHUB_STEP_SUMMARY"

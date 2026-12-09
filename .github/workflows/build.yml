@@ -1,0 +1,172 @@
+name: Build images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - base/**
+      - node/**
+      - scripts/**
+      - tests/**
+      - docker-bake.hcl
+      - upstream.lock.json
+      - LICENSE.md
+      - .github/workflows/**
+  pull_request:
+    paths:
+      - base/**
+      - node/**
+      - scripts/**
+      - tests/**
+      - docker-bake.hcl
+      - upstream.lock.json
+      - LICENSE.md
+      - .github/workflows/**
+  schedule:
+    # Refresh the Ubuntu, NodeSource, and GitHub CLI packages every Monday.
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      no_cache:
+        description: Rebuild all layers to refresh installed packages
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check vendored files and synchronization logic
+        run: |
+          python3 scripts/sync-upstream.py --check
+          python3 -m unittest discover -s tests -v
+          bash -n scripts/smoke-test.sh scripts/publish-images.sh
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Validate build graph
+        run: docker buildx bake --print
+
+  build:
+    needs: validate
+    name: Build and test (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    env:
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+      REVISION: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set image names
+        id: names
+        run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - name: Log in to GHCR
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build base and its derived Node image
+        id: build
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        env:
+          IMAGE_PREFIX: ${{ steps.names.outputs.prefix }}
+        with:
+          files: docker-bake.hcl
+          targets: default
+          pull: true
+          no-cache: ${{ github.event_name == 'schedule' || inputs.no_cache == true }}
+          set: |
+            *.platform=${{ matrix.platform }}
+            base.tags=${{ steps.names.outputs.prefix }}/base
+            node.tags=${{ steps.names.outputs.prefix }}/node
+            base.cache-from=type=gha,scope=base-${{ matrix.arch }}
+            base.cache-to=type=gha,scope=base-${{ matrix.arch }},mode=max
+            node.cache-from=type=gha,scope=node-${{ matrix.arch }}
+            node.cache-to=type=gha,scope=node-${{ matrix.arch }},mode=max
+            *.output=${{ env.PUBLISH == 'true' && 'type=image,push-by-digest=true,name-canonical=true,push=true' || 'type=docker' }}
+      - name: Record digests and choose smoke test images
+        env:
+          BUILD_METADATA: ${{ steps.build.outputs.metadata }}
+          IMAGE_PREFIX: ${{ steps.names.outputs.prefix }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, re
+
+          metadata = json.loads(os.environ['BUILD_METADATA'])
+          publish = os.environ['PUBLISH'] == 'true'
+          for name in ('base', 'node'):
+              image = f"{os.environ['IMAGE_PREFIX']}/{name}"
+              ref = f'{image}:latest'
+              if publish:
+                  digest = metadata[name]['containerimage.digest']
+                  if not re.fullmatch(r'sha256:[a-f0-9]{64}', digest):
+                      raise ValueError(f'Invalid image digest: {digest}')
+                  directory = pathlib.Path(os.environ['RUNNER_TEMP']) / 'digests' / name
+                  directory.mkdir(parents=True, exist_ok=True)
+                  (directory / digest.removeprefix('sha256:')).touch()
+                  ref = f'{image}@{digest}'
+              with open(os.environ['GITHUB_ENV'], 'a') as output:
+                  output.write(f'{name.upper()}_REF={ref}\n')
+          PY
+      - name: Smoke test native images with an empty home mount
+        run: bash scripts/smoke-test.sh "$BASE_REF" "$NODE_REF"
+      - name: Upload tested platform digests
+        if: env.PUBLISH == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-digests-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish multiarch tags
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-digests-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Merge tested amd64 and arm64 images
+        run: bash scripts/publish-images.sh "ghcr.io/${GITHUB_REPOSITORY,,}" "$RUNNER_TEMP/digests"

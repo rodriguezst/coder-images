@@ -1,0 +1,32 @@
+{
+  "repository": "coder/images",
+  "ref": "main",
+  "commit": "c7cd0c472cdb9cee13d1c812f0e0ca2bd0015fbe",
+  "files": {
+    "LICENSE.md": {
+      "source": "LICENSE.md",
+      "sha256": "19f2f6dd9911ade51b3f195c9693a30fa149eb38100a2d5a5c4388f061a9daa4",
+      "mode": "100644"
+    },
+    "base/README.md": {
+      "source": "images/base/README.md",
+      "sha256": "c830015ad82b91b0628d16a14ef39ef286b2a1dde42605c43de35b90f5b5baf7",
+      "mode": "100644"
+    },
+    "base/docker-archive-keyring.gpg": {
+      "source": "images/base/docker-archive-keyring.gpg",
+      "sha256": "a09e26b72228e330d55bf134b8eaca57365ef44bf70b8e27c5f55ea87a8b05e2",
+      "mode": "100644"
+    },
+    "base/docker.list": {
+      "source": "images/base/docker.list",
+      "sha256": "1f7cc4cd9dcd2ab040b469fd30f9c6e878f90e9fc6c5188ed2bd59ff9bc9cfcf",
+      "mode": "100644"
+    },
+    "base/ubuntu.Dockerfile": {
+      "source": "images/base/ubuntu.Dockerfile",
+      "sha256": "a489521130d8e3379ae220530b0c437eacff951f33c49bf6e9e269215fd757c2",
+      "mode": "100644"
+    }
+  }
+}
