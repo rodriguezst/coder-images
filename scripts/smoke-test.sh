@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 3 ]]; then
-  echo "Usage: $0 BASE_IMAGE NODE_IMAGE DEEPSEEK_HARNESS_IMAGE" >&2
+if [[ $# -ne 4 ]]; then
+  echo "Usage: $0 BASE_IMAGE NODE_IMAGE DEEPSEEK_HARNESS_IMAGE AI_AGENTS_IMAGE" >&2
   exit 2
 fi
 
@@ -29,6 +29,28 @@ docker run --rm \
     npm --version
     gh --version
     docker --version
+  '
+
+# Verify the native agents, including resolved symlink targets, without a home
+# installation, network access, terminal, or credentials. A prompt must not hang CI.
+docker run --rm \
+  --network none \
+  --mount type=tmpfs,destination=/home/coder,tmpfs-mode=1777 \
+  --entrypoint bash "$4" -euo pipefail -c '
+    test "$(id -un)" = coder
+    test "$(id -u)" = 1000
+    node --version
+    gh --version
+    for executable in claude codex agy; do
+      executable_path="$(readlink -f "$(command -v "$executable")")"
+      case "$executable_path" in
+        /opt/ai-agents/*) ;;
+        *) echo "$executable must resolve to the image installation" >&2; exit 1 ;;
+      esac
+      test -x "$executable_path"
+      timeout 30s "$executable" --version < /dev/null
+      timeout 30s "$executable" --help > /dev/null < /dev/null
+    done
   '
 
 # The Harness image must work as coder even with no files in the home volume.

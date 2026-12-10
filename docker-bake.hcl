@@ -7,7 +7,7 @@ variable "REVISION" {
 }
 
 group "default" {
-  targets = ["base", "node", "deepseek-harness"]
+  targets = ["base", "node", "deepseek-harness", "ai-agents"]
 }
 
 target "_common" {
@@ -51,6 +51,19 @@ target "deepseek-harness" {
     BASE_IMAGE = "workspace-node"
   }
   # Include this run's Node and gh packages in the Harness image too.
+  contexts = {
+    workspace-node = "target:node"
+  }
+}
+
+target "ai-agents" {
+  inherits   = ["_common"]
+  context    = "./ai-agents"
+  dockerfile = "Dockerfile"
+  tags       = ["${IMAGE_PREFIX}/ai-agents:ubuntu"]
+  args = {
+    BASE_IMAGE = "workspace-node"
+  }
   contexts = {
     workspace-node = "target:node"
   }

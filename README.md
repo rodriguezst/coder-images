@@ -10,11 +10,12 @@ Linux **amd64 (x86_64)** and **arm64 (AArch64)** and published to GHCR.
 | `ghcr.io/rodriguezst/coder-images/base:ubuntu` | The unmodified upstream Coder Ubuntu base recipe: Docker Engine/CLI, Git, curl, jq, Python, build tools, and the `coder` user (UID 1000). |
 | `ghcr.io/rodriguezst/coder-images/node:ubuntu` | Our base image plus **Node.js 24**, npm, and **GitHub CLI (`gh`)** from their publishers' signed apt repositories. |
 | `ghcr.io/rodriguezst/coder-images/deepseek-harness:ubuntu` | Our Node image plus **DeepSeek Harness (`dsh`) 0.2.2-rc.5** and **pnpm 12.18.0**. |
+| `ghcr.io/rodriguezst/coder-images/ai-agents:ubuntu` | Our Node image plus **Claude Code (`claude`)**, **OpenAI Codex (`codex`)**, and **Google Antigravity CLI (`agy`)**, installed with their official curl installers. |
 
 Each derived image uses its parent target **built in the same workflow run**:
-base → Node → DeepSeek Harness. These builds do not derive from
+base → Node → DeepSeek Harness or AI agents. These builds do not derive from
 `codercom/enterprise-base` or previously published parent tags.
-Node, gh, pnpm, and dsh are installed system-wide, so mounting a volume over
+Each image's tools are installed system-wide, so mounting a volume over
 `/home/coder` does not hide them. No nvm or shell initialization is needed.
 The Node major is fixed at 24; patch releases and gh update during rebuilds.
 Harness and pnpm use exact versions in `deepseek-harness/Dockerfile`; update
@@ -42,7 +43,8 @@ under Coder's overridden entrypoint; retain the template's DinD startup logic.
 base/                         Exact copy of coder/images/images/base/
 node/Dockerfile               Node and gh image
 deepseek-harness/Dockerfile   Harness and pnpm image derived from Node
-docker-bake.hcl               Base-to-Node-to-Harness build dependencies
+ai-agents/Dockerfile          Claude Code, Codex, and agy image derived from Node
+docker-bake.hcl               Base, Node, and derived image build dependencies
 upstream.lock.json            Upstream commit, file hashes, and executable modes
 scripts/sync-upstream.py      Checks and refreshes the upstream copy
 scripts/smoke-test.sh         Native image checks, including an empty home mount
@@ -75,7 +77,7 @@ The **Build images** workflow runs:
 - Manually from Actions, with an optional **no_cache** input.
 
 The native runner matrix uses `ubuntu-24.04` for amd64 and
-`ubuntu-24.04-arm` for arm64. Both runners build and test all three images without
+`ubuntu-24.04-arm` for arm64. Both runners build and test all four images without
 QEMU. Platform images are uploaded by digest, then a final job publishes shared
 tags only after **both architectures pass** their smoke tests. The final job
 also verifies that each published manifest contains amd64 and arm64.
@@ -136,7 +138,8 @@ docker buildx bake --set '*.platform=linux/amd64' --load
 bash scripts/smoke-test.sh \
   ghcr.io/rodriguezst/coder-images/base:ubuntu \
   ghcr.io/rodriguezst/coder-images/node:ubuntu \
-  ghcr.io/rodriguezst/coder-images/deepseek-harness:ubuntu
+  ghcr.io/rodriguezst/coder-images/deepseek-harness:ubuntu \
+  ghcr.io/rodriguezst/coder-images/ai-agents:ubuntu
 ```
 
 ## Credits and license

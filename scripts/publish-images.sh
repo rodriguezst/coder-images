@@ -12,7 +12,7 @@ digest_directory="$2"
 : "${GITHUB_RUN_ID:?GITHUB_RUN_ID is required}"
 : "${GITHUB_RUN_ATTEMPT:?GITHUB_RUN_ATTEMPT is required}"
 
-for image in base node deepseek-harness; do
+for image in base node deepseek-harness ai-agents; do
   sources=()
   shopt -s nullglob
   digest_files=("$digest_directory/$image/"*)
