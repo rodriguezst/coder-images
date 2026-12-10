@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 2 ]]; then
-  echo "Usage: $0 BASE_IMAGE NODE_IMAGE" >&2
+if [[ $# -ne 3 ]]; then
+  echo "Usage: $0 BASE_IMAGE NODE_IMAGE DEEPSEEK_HARNESS_IMAGE" >&2
   exit 2
 fi
 
@@ -28,5 +28,28 @@ docker run --rm \
     esac
     npm --version
     gh --version
+    docker --version
+  '
+
+# The Harness image must work as coder even with no files in the home volume.
+# Exercise the CLIs as the workspace user; no credentials or network are needed.
+docker run --rm \
+  --network none \
+  --mount type=tmpfs,destination=/home/coder,tmpfs-mode=1777 \
+  --entrypoint bash "$3" -euo pipefail -c '
+    test "$(id -un)" = coder
+    test "$(id -u)" = 1000
+    node -e '\''const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major === 24 && minor >= 9 ? 0 : 1)'\''
+    for executable in node npm npx gh pnpm pnpx dsh; do
+      executable_path="$(command -v "$executable")"
+      case "$executable_path" in
+        /home/*) echo "$executable must be installed outside the home volume" >&2; exit 1 ;;
+      esac
+    done
+    npm --version
+    gh --version
+    pnpm --version
+    dsh --version
+    dsh --help > /dev/null
     docker --version
   '

@@ -7,7 +7,7 @@ variable "REVISION" {
 }
 
 group "default" {
-  targets = ["base", "node"]
+  targets = ["base", "node", "deepseek-harness"]
 }
 
 target "_common" {
@@ -39,5 +39,19 @@ target "node" {
   # falls back to Coder's published image or an older base from our registry.
   contexts = {
     workspace-base = "target:base"
+  }
+}
+
+target "deepseek-harness" {
+  inherits   = ["_common"]
+  context    = "./deepseek-harness"
+  dockerfile = "Dockerfile"
+  tags       = ["${IMAGE_PREFIX}/deepseek-harness:ubuntu"]
+  args = {
+    BASE_IMAGE = "workspace-node"
+  }
+  # Include this run's Node and gh packages in the Harness image too.
+  contexts = {
+    workspace-node = "target:node"
   }
 }

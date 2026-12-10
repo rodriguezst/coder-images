@@ -6,6 +6,7 @@ on:
     paths:
       - base/**
       - node/**
+      - deepseek-harness/**
       - scripts/**
       - tests/**
       - docker-bake.hcl
@@ -16,6 +17,7 @@ on:
     paths:
       - base/**
       - node/**
+      - deepseek-harness/**
       - scripts/**
       - tests/**
       - docker-bake.hcl
@@ -91,7 +93,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Build base and its derived Node image
+      - name: Build base, Node, and DeepSeek Harness images
         id: build
         uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
         env:
@@ -105,10 +107,13 @@ jobs:
             *.platform=${{ matrix.platform }}
             base.tags=${{ steps.names.outputs.prefix }}/base
             node.tags=${{ steps.names.outputs.prefix }}/node
+            deepseek-harness.tags=${{ steps.names.outputs.prefix }}/deepseek-harness
             base.cache-from=type=gha,scope=base-${{ matrix.arch }}
             base.cache-to=type=gha,scope=base-${{ matrix.arch }},mode=max
             node.cache-from=type=gha,scope=node-${{ matrix.arch }}
             node.cache-to=type=gha,scope=node-${{ matrix.arch }},mode=max
+            deepseek-harness.cache-from=type=gha,scope=deepseek-harness-${{ matrix.arch }}
+            deepseek-harness.cache-to=type=gha,scope=deepseek-harness-${{ matrix.arch }},mode=max
             *.output=${{ env.PUBLISH == 'true' && 'type=image,push-by-digest=true,name-canonical=true,push=true' || 'type=docker' }}
       - name: Record digests and choose smoke test images
         env:
@@ -120,7 +125,7 @@ jobs:
 
           metadata = json.loads(os.environ['BUILD_METADATA'])
           publish = os.environ['PUBLISH'] == 'true'
-          for name in ('base', 'node'):
+          for name in ('base', 'node', 'deepseek-harness'):
               image = f"{os.environ['IMAGE_PREFIX']}/{name}"
               ref = f'{image}:latest'
               if publish:
@@ -132,10 +137,10 @@ jobs:
                   (directory / digest.removeprefix('sha256:')).touch()
                   ref = f'{image}@{digest}'
               with open(os.environ['GITHUB_ENV'], 'a') as output:
-                  output.write(f'{name.upper()}_REF={ref}\n')
+                  output.write(f'{name.upper().replace("-", "_")}_REF={ref}\n')
           PY
       - name: Smoke test native images with an empty home mount
-        run: bash scripts/smoke-test.sh "$BASE_REF" "$NODE_REF"
+        run: bash scripts/smoke-test.sh "$BASE_REF" "$NODE_REF" "$DEEPSEEK_HARNESS_REF"
       - name: Upload tested platform digests
         if: env.PUBLISH == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

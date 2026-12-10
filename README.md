@@ -9,12 +9,16 @@ Linux **amd64 (x86_64)** and **arm64 (AArch64)** and published to GHCR.
 | --- | --- |
 | `ghcr.io/rodriguezst/coder-images/base:ubuntu` | The unmodified upstream Coder Ubuntu base recipe: Docker Engine/CLI, Git, curl, jq, Python, build tools, and the `coder` user (UID 1000). |
 | `ghcr.io/rodriguezst/coder-images/node:ubuntu` | Our base image plus **Node.js 24**, npm, and **GitHub CLI (`gh`)** from their publishers' signed apt repositories. |
+| `ghcr.io/rodriguezst/coder-images/deepseek-harness:ubuntu` | Our Node image plus **DeepSeek Harness (`dsh`) 0.2.2-rc.5** and **pnpm 12.18.0**. |
 
-The Node image uses the base target **built in the same workflow run**. It does
-not derive from `codercom/enterprise-base` or a previously published base tag.
-Node and gh are installed system-wide, so mounting a volume over `/home/coder`
-does not hide them. No nvm or shell initialization is needed to find either tool.
+Each derived image uses its parent target **built in the same workflow run**:
+base → Node → DeepSeek Harness. These builds do not derive from
+`codercom/enterprise-base` or previously published parent tags.
+Node, gh, pnpm, and dsh are installed system-wide, so mounting a volume over
+`/home/coder` does not hide them. No nvm or shell initialization is needed.
 The Node major is fixed at 24; patch releases and gh update during rebuilds.
+Harness and pnpm use exact versions in `deepseek-harness/Dockerfile`; update
+those build arguments and rebuild to change their versions.
 
 Use the Node image in the existing Terraform template:
 
@@ -36,8 +40,9 @@ under Coder's overridden entrypoint; retain the template's DinD startup logic.
 
 ```text
 base/                         Exact copy of coder/images/images/base/
-node/Dockerfile               Our derived image; put customizations here
-docker-bake.hcl               Base-to-Node build dependency
+node/Dockerfile               Node and gh image
+deepseek-harness/Dockerfile   Harness and pnpm image derived from Node
+docker-bake.hcl               Base-to-Node-to-Harness build dependencies
 upstream.lock.json            Upstream commit, file hashes, and executable modes
 scripts/sync-upstream.py      Checks and refreshes the upstream copy
 scripts/smoke-test.sh         Native image checks, including an empty home mount
@@ -56,7 +61,7 @@ The Ubuntu release is the default in the upstream Dockerfile, currently
 `resolute` (26.04); we do not override it independently of `docker.list`.
 The lock file links each copied file to one immutable upstream commit. Base
 customizations are intentionally rejected by verification so synchronization
-cannot silently overwrite local changes; make changes in `node/` instead.
+cannot silently overwrite local changes; make changes in the derived images instead.
 
 ## Build and publish automation
 
@@ -70,16 +75,16 @@ The **Build images** workflow runs:
 - Manually from Actions, with an optional **no_cache** input.
 
 The native runner matrix uses `ubuntu-24.04` for amd64 and
-`ubuntu-24.04-arm` for arm64. Both runners build and test both images without
+`ubuntu-24.04-arm` for arm64. Both runners build and test all three images without
 QEMU. Platform images are uploaded by digest, then a final job publishes shared
 tags only after **both architectures pass** their smoke tests. The final job
 also verifies that each published manifest contains amd64 and arm64.
 
 The workflows authenticate to `ghcr.io` using the repository's `GITHUB_TOKEN`;
 no Docker Hub credentials or additional repository secrets are required. The
-package source labels associate both packages with this repository. GitHub may
+package source labels associate all packages with this repository. GitHub may
 initially create GHCR packages as private even for a public repository: make
-both packages public in their package settings for anonymous Coder pulls, or
+the packages public in their package settings for anonymous Coder pulls, or
 configure registry credentials in the template. Native ARM runners require an
 eligible GitHub-hosted runner plan (supported for public repositories).
 
@@ -130,7 +135,8 @@ docker buildx bake --set '*.platform=linux/amd64' --load
 # On ARM64, replace linux/amd64 with linux/arm64.
 bash scripts/smoke-test.sh \
   ghcr.io/rodriguezst/coder-images/base:ubuntu \
-  ghcr.io/rodriguezst/coder-images/node:ubuntu
+  ghcr.io/rodriguezst/coder-images/node:ubuntu \
+  ghcr.io/rodriguezst/coder-images/deepseek-harness:ubuntu
 ```
 
 ## Credits and license
