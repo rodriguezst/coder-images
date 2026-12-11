@@ -69,6 +69,8 @@ jobs:
       packages: write
     strategy:
       fail-fast: false
+      # Serialize first-time GHCR package creation across platform jobs.
+      max-parallel: 1
       matrix:
         include:
           - arch: amd64
@@ -122,28 +124,13 @@ jobs:
             *.output=${{ env.PUBLISH == 'true' && 'type=image,push-by-digest=true,name-canonical=true,push=true' || 'type=docker' }}
       - name: Record digests and choose smoke test images
         env:
-          BUILD_METADATA: ${{ steps.build.outputs.metadata }}
+          # Full Bake provenance can exceed Linux's per-variable exec limit.
+          BASE_DIGEST: ${{ fromJSON(steps.build.outputs.metadata).base['containerimage.digest'] }}
+          NODE_DIGEST: ${{ fromJSON(steps.build.outputs.metadata).node['containerimage.digest'] }}
+          DEEPSEEK_HARNESS_DIGEST: ${{ fromJSON(steps.build.outputs.metadata)['deepseek-harness']['containerimage.digest'] }}
+          AI_AGENTS_DIGEST: ${{ fromJSON(steps.build.outputs.metadata)['ai-agents']['containerimage.digest'] }}
           IMAGE_PREFIX: ${{ steps.names.outputs.prefix }}
-        run: |
-          python3 - <<'PY'
-          import json, os, pathlib, re
-
-          metadata = json.loads(os.environ['BUILD_METADATA'])
-          publish = os.environ['PUBLISH'] == 'true'
-          for name in ('base', 'node', 'deepseek-harness', 'ai-agents'):
-              image = f"{os.environ['IMAGE_PREFIX']}/{name}"
-              ref = f'{image}:latest'
-              if publish:
-                  digest = metadata[name]['containerimage.digest']
-                  if not re.fullmatch(r'sha256:[a-f0-9]{64}', digest):
-                      raise ValueError(f'Invalid image digest: {digest}')
-                  directory = pathlib.Path(os.environ['RUNNER_TEMP']) / 'digests' / name
-                  directory.mkdir(parents=True, exist_ok=True)
-                  (directory / digest.removeprefix('sha256:')).touch()
-                  ref = f'{image}@{digest}'
-              with open(os.environ['GITHUB_ENV'], 'a') as output:
-                  output.write(f'{name.upper().replace("-", "_")}_REF={ref}\n')
-          PY
+        run: python3 scripts/record-images.py
       - name: Smoke test native images with an empty home mount
         run: bash scripts/smoke-test.sh "$BASE_REF" "$NODE_REF" "$DEEPSEEK_HARNESS_REF" "$AI_AGENTS_REF"
       - name: Upload tested platform digests

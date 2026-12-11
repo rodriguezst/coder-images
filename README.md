@@ -48,6 +48,7 @@ docker-bake.hcl               Base, Node, and derived image build dependencies
 upstream.lock.json            Upstream commit, file hashes, and executable modes
 scripts/sync-upstream.py      Checks and refreshes the upstream copy
 scripts/smoke-test.sh         Native image checks, including an empty home mount
+scripts/record-images.py      Records image digests and smoke test references
 scripts/publish-images.sh     Combines tested platform digests into image tags
 .github/workflows/build.yml   Build, test, and publish
 .github/workflows/sync-upstream.yml
@@ -77,7 +78,8 @@ The **Build images** workflow runs:
 - Manually from Actions, with an optional **no_cache** input.
 
 The native runner matrix uses `ubuntu-24.04` for amd64 and
-`ubuntu-24.04-arm` for arm64. Both runners build and test all four images without
+`ubuntu-24.04-arm` for arm64. The jobs run one at a time so they cannot race to
+create a new GHCR package. Both runners build and test all four images without
 QEMU. Platform images are uploaded by digest, then a final job publishes shared
 tags only after **both architectures pass** their smoke tests. The final job
 also verifies that each published manifest contains amd64 and arm64.
