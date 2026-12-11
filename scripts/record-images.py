@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 
-IMAGES = ("base", "node", "deepseek-harness", "ai-agents")
+IMAGES = ("base", "node", "deepseek-harness", "ai-agents", "xfce4")
 
 
 def main():

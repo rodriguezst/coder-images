@@ -7,7 +7,7 @@ variable "REVISION" {
 }
 
 group "default" {
-  targets = ["base", "node", "deepseek-harness", "ai-agents"]
+  targets = ["base", "node", "deepseek-harness", "ai-agents", "xfce4"]
 }
 
 target "_common" {
@@ -66,5 +66,18 @@ target "ai-agents" {
   }
   contexts = {
     workspace-node = "target:node"
+  }
+}
+
+target "xfce4" {
+  inherits   = ["_common"]
+  context    = "./xfce4"
+  dockerfile = "Dockerfile"
+  tags       = ["${IMAGE_PREFIX}/xfce4:ubuntu"]
+  args = {
+    BASE_IMAGE = "workspace-ai-agents"
+  }
+  contexts = {
+    workspace-ai-agents = "target:ai-agents"
   }
 }

@@ -25,6 +25,7 @@ class RecordImagesTests(unittest.TestCase):
             "NODE_DIGEST": "sha256:" + "b" * 64,
             "DEEPSEEK_HARNESS_DIGEST": "sha256:" + "c" * 64,
             "AI_AGENTS_DIGEST": "sha256:" + "d" * 64,
+            "XFCE4_DIGEST": "sha256:" + "e" * 64,
         }
 
     def run_script(self):
@@ -45,7 +46,8 @@ class RecordImagesTests(unittest.TestCase):
             + f"BASE_REF=ghcr.io/example/images/base@sha256:{'a' * 64}\n"
             + f"NODE_REF=ghcr.io/example/images/node@sha256:{'b' * 64}\n"
             + f"DEEPSEEK_HARNESS_REF=ghcr.io/example/images/deepseek-harness@sha256:{'c' * 64}\n"
-            + f"AI_AGENTS_REF=ghcr.io/example/images/ai-agents@sha256:{'d' * 64}\n",
+            + f"AI_AGENTS_REF=ghcr.io/example/images/ai-agents@sha256:{'d' * 64}\n"
+            + f"XFCE4_REF=ghcr.io/example/images/xfce4@sha256:{'e' * 64}\n",
         )
         artifacts = sorted(
             str(path.relative_to(self.root / "digests"))
@@ -53,7 +55,13 @@ class RecordImagesTests(unittest.TestCase):
         )
         self.assertEqual(
             artifacts,
-            [f"ai-agents/{'d' * 64}", f"base/{'a' * 64}", f"deepseek-harness/{'c' * 64}", f"node/{'b' * 64}"],
+            [
+                f"ai-agents/{'d' * 64}",
+                f"base/{'a' * 64}",
+                f"deepseek-harness/{'c' * 64}",
+                f"node/{'b' * 64}",
+                f"xfce4/{'e' * 64}",
+            ],
         )
 
     def test_local_images_need_no_digests_and_create_no_publication_artifacts(self):
@@ -68,7 +76,8 @@ class RecordImagesTests(unittest.TestCase):
             "BASE_REF=ghcr.io/example/images/base:latest\n"
             "NODE_REF=ghcr.io/example/images/node:latest\n"
             "DEEPSEEK_HARNESS_REF=ghcr.io/example/images/deepseek-harness:latest\n"
-            "AI_AGENTS_REF=ghcr.io/example/images/ai-agents:latest\n",
+            "AI_AGENTS_REF=ghcr.io/example/images/ai-agents:latest\n"
+            "XFCE4_REF=ghcr.io/example/images/xfce4:latest\n",
         )
         self.assertFalse((self.root / "digests").exists())
 
@@ -77,6 +86,14 @@ class RecordImagesTests(unittest.TestCase):
         result = self.run_script()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("invalid image digest for ai-agents", result.stderr)
+        self.assertFalse((self.root / "digests").exists())
+        self.assertFalse(self.environment_file.exists())
+
+    def test_invalid_xfce4_digest_creates_no_partial_artifacts(self):
+        self.environment["XFCE4_DIGEST"] = "invalid"
+        result = self.run_script()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("invalid image digest for xfce4", result.stderr)
         self.assertFalse((self.root / "digests").exists())
         self.assertFalse(self.environment_file.exists())
 

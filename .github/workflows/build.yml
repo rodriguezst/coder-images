@@ -8,6 +8,7 @@ on:
       - node/**
       - deepseek-harness/**
       - ai-agents/**
+      - xfce4/**
       - scripts/**
       - tests/**
       - docker-bake.hcl
@@ -20,6 +21,7 @@ on:
       - node/**
       - deepseek-harness/**
       - ai-agents/**
+      - xfce4/**
       - scripts/**
       - tests/**
       - docker-bake.hcl
@@ -113,6 +115,7 @@ jobs:
             node.tags=${{ steps.names.outputs.prefix }}/node
             deepseek-harness.tags=${{ steps.names.outputs.prefix }}/deepseek-harness
             ai-agents.tags=${{ steps.names.outputs.prefix }}/ai-agents
+            xfce4.tags=${{ steps.names.outputs.prefix }}/xfce4
             base.cache-from=type=gha,scope=base-${{ matrix.arch }}
             base.cache-to=type=gha,scope=base-${{ matrix.arch }},mode=max
             node.cache-from=type=gha,scope=node-${{ matrix.arch }}
@@ -121,6 +124,8 @@ jobs:
             deepseek-harness.cache-to=type=gha,scope=deepseek-harness-${{ matrix.arch }},mode=max
             ai-agents.cache-from=type=gha,scope=ai-agents-${{ matrix.arch }}
             ai-agents.cache-to=type=gha,scope=ai-agents-${{ matrix.arch }},mode=max
+            xfce4.cache-from=type=gha,scope=xfce4-${{ matrix.arch }}
+            xfce4.cache-to=type=gha,scope=xfce4-${{ matrix.arch }},mode=max
             *.output=${{ env.PUBLISH == 'true' && 'type=image,push-by-digest=true,name-canonical=true,push=true' || 'type=docker' }}
       - name: Record digests and choose smoke test images
         env:
@@ -129,10 +134,11 @@ jobs:
           NODE_DIGEST: ${{ fromJSON(steps.build.outputs.metadata).node['containerimage.digest'] }}
           DEEPSEEK_HARNESS_DIGEST: ${{ fromJSON(steps.build.outputs.metadata)['deepseek-harness']['containerimage.digest'] }}
           AI_AGENTS_DIGEST: ${{ fromJSON(steps.build.outputs.metadata)['ai-agents']['containerimage.digest'] }}
+          XFCE4_DIGEST: ${{ fromJSON(steps.build.outputs.metadata).xfce4['containerimage.digest'] }}
           IMAGE_PREFIX: ${{ steps.names.outputs.prefix }}
         run: python3 scripts/record-images.py
       - name: Smoke test native images with an empty home mount
-        run: bash scripts/smoke-test.sh "$BASE_REF" "$NODE_REF" "$DEEPSEEK_HARNESS_REF" "$AI_AGENTS_REF"
+        run: bash scripts/smoke-test.sh "$BASE_REF" "$NODE_REF" "$DEEPSEEK_HARNESS_REF" "$AI_AGENTS_REF" "$XFCE4_REF"
       - name: Upload tested platform digests
         if: env.PUBLISH == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
