@@ -11,7 +11,7 @@ Linux **amd64 (x86_64)** and **arm64 (AArch64)** and published to GHCR.
 | `ghcr.io/rodriguezst/coder-images/node:ubuntu` | Our base image plus **Node.js 24**, npm, and **GitHub CLI (`gh`)** from their publishers' signed apt repositories. |
 | `ghcr.io/rodriguezst/coder-images/deepseek-harness:ubuntu` | Our Node image plus **DeepSeek Harness (`dsh`) 0.2.2-rc.5** and **pnpm 12.18.0**. |
 | `ghcr.io/rodriguezst/coder-images/ai-agents:ubuntu` | Our Node image plus **Claude Code (`claude`)**, **OpenAI Codex (`codex`)**, and **Google Antigravity CLI (`agy`)**, installed with their official curl installers. |
-| `ghcr.io/rodriguezst/coder-images/xfce4:ubuntu` | Our AI agents image plus the **XFCE4 desktop**, goodies, and D-Bus session support. |
+| `ghcr.io/rodriguezst/coder-images/xfce4:ubuntu` | Our AI agents image plus the **XFCE4 desktop**, goodies, and **Selkies 2.3.0** browser streaming. |
 
 Each derived image uses its parent target **built in the same workflow run**:
 base → Node → AI agents → XFCE4, with DeepSeek Harness also derived from Node.
@@ -39,14 +39,8 @@ home-directory installation; remove those entries if you want the image's Node.
 The Docker daemon is included, but the image does not start it automatically
 under Coder's overridden entrypoint; retain the template's DinD startup logic.
 
-## XFCE4 desktop
-
-The `xfce4` image derives from `ai-agents` and uses the desktop package selection
-from [Coder's Ubuntu desktop recipe](https://github.com/coder/images/blob/main/images/desktop/ubuntu.Dockerfile):
-`dbus-x11`, `libdatetime-perl`, `openssl`, `ssl-cert`, `xfce4`, and `xfce4-goodies`.
-It keeps the `coder` user and sets X11/XFCE session defaults at image level, not
-in the home directory. This image supplies desktop applications; a display server
-and remote desktop transport are not included yet.
+For XFCE4 desktop setup and Selkies usage, see the
+[XFCE4 image documentation](xfce4/README.md).
 
 ## Layout and upstream ownership
 
@@ -55,7 +49,10 @@ base/                         Exact copy of coder/images/images/base/
 node/Dockerfile               Node and gh image
 deepseek-harness/Dockerfile   Harness and pnpm image derived from Node
 ai-agents/Dockerfile          Claude Code, Codex, and agy image derived from Node
-xfce4/Dockerfile              XFCE4 desktop derived from AI agents
+xfce4/Dockerfile              XFCE4 and Selkies derived from AI agents
+xfce4/README.md               Desktop setup, Coder integration, and standalone usage
+xfce4/start-selkies           Foreground desktop session launcher
+xfce4/smoke-test.sh           Offline desktop, web client, and shutdown checks
 docker-bake.hcl               Base, Node, and derived image build dependencies
 upstream.lock.json            Upstream commit, file hashes, and executable modes
 scripts/sync-upstream.py      Checks and refreshes the upstream copy

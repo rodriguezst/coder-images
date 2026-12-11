@@ -76,16 +76,10 @@ docker run --rm \
     docker --version
   '
 
+repository_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 docker run --rm \
   --network none \
+  --shm-size=1g \
   --mount type=tmpfs,destination=/home/coder,tmpfs-mode=1777 \
-  --entrypoint bash "$5" -euo pipefail -c '
-    test "$(id -un)" = coder
-    test "$(id -u)" = 1000
-    test "$XDG_CURRENT_DESKTOP" = XFCE
-    test "$XDG_SESSION_TYPE" = x11
-    for executable in startxfce4 xfce4-session xfce4-terminal dbus-run-session claude codex agy; do
-      command -v "$executable"
-    done
-    dbus-run-session -- bash -c '\''test -n "$DBUS_SESSION_BUS_ADDRESS"'\''
-  '
+  --mount "type=bind,source=$repository_root/xfce4/smoke-test.sh,destination=/tmp/smoke-test-xfce4.sh,readonly" \
+  --entrypoint timeout "$5" --kill-after=15s 120s bash /tmp/smoke-test-xfce4.sh
