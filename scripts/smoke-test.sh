@@ -31,8 +31,8 @@ docker run --rm \
     docker --version
   '
 
-# Verify the native agents, including resolved symlink targets, without a home
-# installation, network access, terminal, or credentials. A prompt must not hang CI.
+# Verify the agents and progress tool, including resolved symlink targets, without
+# a home installation, network access, terminal, or credentials. A prompt must not hang CI.
 docker run --rm \
   --network none \
   --mount type=tmpfs,destination=/home/coder,tmpfs-mode=1777 \
@@ -41,15 +41,17 @@ docker run --rm \
     test "$(id -u)" = 1000
     node --version
     gh --version
-    for executable in claude codex agy; do
+    for executable in claude codex agy coder-progress-mcp; do
       executable_path="$(readlink -f "$(command -v "$executable")")"
       case "$executable_path" in
         /opt/ai-agents/*) ;;
         *) echo "$executable must resolve to the image installation" >&2; exit 1 ;;
       esac
       test -x "$executable_path"
-      timeout 30s "$executable" --version < /dev/null
       timeout 30s "$executable" --help > /dev/null < /dev/null
+    done
+    for executable in claude codex agy; do
+      timeout 30s "$executable" --version < /dev/null
     done
   '
 

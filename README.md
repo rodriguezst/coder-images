@@ -10,7 +10,7 @@ Linux **amd64 (x86_64)** and **arm64 (AArch64)** and published to GHCR.
 | `ghcr.io/rodriguezst/coder-images/base:ubuntu` | The unmodified upstream Coder Ubuntu base recipe: Docker Engine/CLI, Git, curl, jq, Python, build tools, and the `coder` user (UID 1000). |
 | `ghcr.io/rodriguezst/coder-images/node:ubuntu` | Our base image plus **Node.js 24**, npm, and **GitHub CLI (`gh`)** from their publishers' signed apt repositories. |
 | `ghcr.io/rodriguezst/coder-images/deepseek-harness:ubuntu` | Our Node image plus **DeepSeek Harness (`dsh`) 0.2.2-rc.5** and **pnpm 12.18.0**. |
-| `ghcr.io/rodriguezst/coder-images/ai-agents:ubuntu` | Our Node image plus **Claude Code (`claude`)**, **OpenAI Codex (`codex`)**, and **Google Antigravity CLI (`agy`)**, installed with their official curl installers. |
+| `ghcr.io/rodriguezst/coder-images/ai-agents:ubuntu` | Our Node image plus **Claude Code (`claude`)**, **OpenAI Codex (`codex`)**, and **Google Antigravity CLI (`agy`)**, installed with their official curl installers, plus **coder-progress-mcp 0.3.0** from its published binaries. |
 | `ghcr.io/rodriguezst/coder-images/xfce4:ubuntu` | Our AI agents image plus the **XFCE4 desktop**, goodies, and **Selkies 2.3.0** browser streaming. |
 
 Each derived image uses its parent target **built in the same workflow run**:
@@ -22,6 +22,12 @@ Each image's tools are installed system-wide, so mounting a volume over
 The Node major is fixed at 24; patch releases and gh update during rebuilds.
 Harness and pnpm use exact versions in `deepseek-harness/Dockerfile`; update
 those build arguments and rebuild to change their versions.
+The AI agents image pins `CODER_PROGRESS_MCP_VERSION` in `ai-agents/Dockerfile`
+and verifies the release's SHA-256 checksums for both supported architectures.
+`coder-progress-mcp` is available on `PATH` as a CLI and stdio MCP server. Supply
+`CODER_AGENT_URL`, `CODER_AGENT_TOKEN`, and `CODER_PROGRESS_APP_SLUG` at runtime;
+see the [coder-progress-mcp documentation](https://github.com/rodriguezst/coder-progress-mcp)
+for CLI usage and client configuration.
 
 Use the Node image in the existing Terraform template:
 
@@ -48,7 +54,7 @@ For XFCE4 desktop setup and Selkies usage, see the
 base/                         Exact copy of coder/images/images/base/
 node/Dockerfile               Node and gh image
 deepseek-harness/Dockerfile   Harness and pnpm image derived from Node
-ai-agents/Dockerfile          Claude Code, Codex, and agy image derived from Node
+ai-agents/Dockerfile          Claude Code, Codex, agy, and coder-progress-mcp from Node
 xfce4/Dockerfile              XFCE4 and Selkies derived from AI agents
 xfce4/README.md               Desktop setup, Coder integration, and standalone usage
 xfce4/start-selkies           Foreground desktop session launcher
